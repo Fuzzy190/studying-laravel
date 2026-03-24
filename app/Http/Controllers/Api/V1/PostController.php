@@ -7,7 +7,8 @@ use App\Http\Requests\StorePostRequest;
 use App\Http\Resources\PostResource;
 use Illuminate\Http\Request;
 use App\Models\Post;
-use PhpParser\Node\Expr\AssignOp\Pow;
+use Illuminate\Container\Attributes\Auth;
+use Illuminate\Support\Facades\Auth as FacadesAuth;
 
 class PostController extends Controller
 {
@@ -16,7 +17,9 @@ class PostController extends Controller
      */
     public function index()
     {
-        return PostResource::collection(Post::with('author')->paginate(2));
+        $user = request()->user();
+        $post = $user->posts()->paginate();
+        return PostResource::collection($post);
     }
 
     /**
@@ -26,7 +29,7 @@ class PostController extends Controller
     {
         $data = $request->validated();
         // return $data;
-        $data['author_id'] = 1; 
+        $data['author_id'] = $request->user()->id; 
 
         $post = Post::create($data);
 
@@ -39,8 +42,10 @@ class PostController extends Controller
      * Display the specified resource.
      */
     public function show(Post $post)
-    {
-        return response()->json($post);
+    { 
+
+        abort_if(FacadesAuth::id() != $post->author_id, 403, 'Access fobidden');
+        return new PostResource($post) ;
         // return response()->json([
         //     'id' => 1,
         //     'title' => 'test',
@@ -53,6 +58,7 @@ class PostController extends Controller
      */
     public function update(Request $request, Post $post)
     {
+        abort_if(FacadesAuth::id() != $post->author_id, 403, 'Access fobidden');
         $data = $request->validate([
             'title'=> 'required|string|min:2',
             'body'=> ['required', 'string', 'min:2']
@@ -68,6 +74,7 @@ class PostController extends Controller
      */
     public function destroy(Post $post)
     {
+        abort_if(FacadesAuth::id() != $post->author_id, 403, 'Access fobidden');
         $post->delete(); 
         return response()->noContent();
     }
